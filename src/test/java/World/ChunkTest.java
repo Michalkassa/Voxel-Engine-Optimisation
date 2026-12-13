@@ -89,6 +89,25 @@ class ChunkTest {
     }
 
     @Test
+    void removingTheLastBlockOfASectionFreesIt() {
+        chunk.setBlock(new Vector3i(7, 64, 3), (byte) Block.AIR.ordinal());
+
+        assertFalse(chunk.isSectionAllocated(64 / Chunk.SECTION_HEIGHT));
+        assertTrue(chunk.isSectionAllocated(0));
+    }
+
+    @Test
+    void aFreedSectionCanBeFilledAgain() {
+        chunk.setBlock(new Vector3i(7, 64, 3), (byte) Block.AIR.ordinal());
+
+        chunk.setBlock(new Vector3i(2, 70, 2), (byte) Block.DIRT.ordinal());
+
+        assertTrue(chunk.isSectionAllocated(64 / Chunk.SECTION_HEIGHT));
+        assertEquals(Block.DIRT.ordinal(), chunk.getBlock(2, 70, 2));
+        assertEquals(Block.AIR.ordinal(), chunk.getBlock(7, 64, 3));
+    }
+
+    @Test
     void chunkHasNoMeshUntilBuilt() {
         assertFalse(chunk.hasMesh());
         assertFalse(chunk.hasVisibleMesh());

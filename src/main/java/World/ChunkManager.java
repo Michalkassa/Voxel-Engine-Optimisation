@@ -3,68 +3,134 @@ package World;
 import org.joml.Vector3f;
 import org.joml.Vector3i;
 
-import java.util.*;
-import java.lang.Math;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
 
+// Owns the full-detail chunks around the player. Everything here runs on the main (render) thread:
+// generation is the only work handed to other threads, through ChunkLoader.
+//
+// Each frame update() does, in order:
+//   1. recenter the queues if the player moved into another chunk
+//   2. unload chunks that are now out of range
+//   3. collect chunks the workers have finished
+//   4. request the nearest missing chunks, keeping a few in flight
+//   5. build a couple of meshes for chunks whose neighbours are all loaded
 public class ChunkManager {
 
-    private Map<Vector3i, Chunk> chunks;
-    private TerrainGenerator terrainGenerator;
-    private Queue<Vector3i> chunksToBuild = new ConcurrentLinkedQueue<>();
-    private Queue<Chunk> cleanupQueue = new ConcurrentLinkedQueue<>();
-    private final Set<Vector3i> pendingMeshes = new LinkedHashSet<>();
-    private long seed;
+    // Building a mesh and uploading it to the GPU happens on the render thread, so only a few per frame
+    static final int MESHES_PER_FRAME = 2;
+    // Requests waiting or running at once. Enough to keep every worker busy, few enough that when the player
+    // moves, the new nearest chunks don't wait behind a long backlog of chunks that were nearest a moment ago.
+    private static final int MAX_IN_FLIGHT = ChunkLoader.WORKER_COUNT * 2;
+
+    private final ChunkStates states = new ChunkStates();
+    private final ChunkLoader loader;
+
+    private Vector3i streamCentre;
+    private int streamDistance = -1;
 
     public ChunkManager(long seed) {
-        this.chunks = new ConcurrentHashMap<>();
-        this.terrainGenerator = new TerrainGenerator(seed);
+        this.loader = new ChunkLoader(new TerrainGenerator(seed), this);
     }
 
-    public void loadChunk(Vector3i position) {
-        if (!chunks.containsKey(position)) {
-            byte[][][] generatedBlocks = terrainGenerator.generateChunkTerrain(position);
-            Chunk chunk = new Chunk(position, this, generatedBlocks);
-            chunks.put(position, chunk);
-            queueMeshCandidates(position);
-            buildPendingMeshes(Integer.MAX_VALUE);
+    // The per-frame update: stream chunks in and out around the player, then build a few meshes
+    public void update(Vector3i playerChunk, int distance) {
+        streamChunks(playerChunk, distance);
+        buildQueuedMeshes(MESHES_PER_FRAME);
+    }
+
+    // Steps 1-4 of the update. Needs no GPU, so it can be called without a window.
+    public void streamChunks(Vector3i centre, int distance) {
+        if (!centre.equals(streamCentre) || distance != streamDistance) {
+            streamCentre = new Vector3i(centre);
+            streamDistance = distance;
+            states.recenter(centre, distance);
+        }
+
+        unloadFarChunks();
+        collectFinishedChunks();
+        requestNearestChunks();
+    }
+
+    private void unloadFarChunks() {
+        Optional<Chunk> toUnload;
+        while ((toUnload = states.nextToUnload()).isPresent()) {
+            toUnload.get().cleanup();
         }
     }
 
-    private void queueMeshCandidates(Vector3i position) {
-        for (int dx = -1; dx <= 1; dx++) {
-            for (int dz = -1; dz <= 1; dz++) {
-                pendingMeshes.add(new Vector3i(position.x + dx, 0, position.z + dz));
+    private void collectFinishedChunks() {
+        Optional<ChunkLoader.LoadResult> result;
+        while ((result = loader.poll()).isPresent()) {
+            if (result.get().succeeded()) {
+                states.add(result.get().chunk());
+            } else {
+                states.requestFailed(result.get().position());
             }
+        }
+    }
+
+    private void requestNearestChunks() {
+        while (states.requestedCount() < MAX_IN_FLIGHT) {
+            Optional<Vector3i> toLoad = states.nextToLoad();
+            if (toLoad.isEmpty()) break;
+            loader.request(toLoad.get());
+        }
+    }
+
+    // Step 5 of the update. Creates GPU buffers, so it must run on the render thread.
+    public void buildQueuedMeshes(int limit) {
+        for (int i = 0; i < limit; i++) {
+            Optional<Chunk> toMesh = states.nextToMesh();
+            if (toMesh.isEmpty()) break;
+            toMesh.get().buildMesh();
+        }
+    }
+
+    // Startup: generates every chunk within distance of centre on the workers and waits until they are all loaded
+    public void loadAround(Vector3i centre, int distance) {
+        streamCentre = new Vector3i(centre);
+        streamDistance = distance;
+        states.recenter(centre, distance);
+
+        List<Vector3i> missing = new ArrayList<>();
+        Optional<Vector3i> toLoad;
+        while ((toLoad = states.nextToLoad()).isPresent()) {
+            missing.add(toLoad.get());
+        }
+        for (Chunk chunk : loader.loadAll(missing)) {
+            states.add(chunk);
+        }
+    }
+
+    // Startup: meshes every chunk that is ready. The vertex data is built on the workers while this thread
+    // waits, so no chunk can change underneath them; the GPU upload then happens here on the render thread.
+    public void buildAllQueuedMeshes() {
+        List<Chunk> ready = new ArrayList<>();
+        Optional<Chunk> toMesh;
+        while ((toMesh = states.nextToMesh()).isPresent()) {
+            ready.add(toMesh.get());
+        }
+
+        List<int[]> vertexData = loader.buildAllVertexData(ready);
+        for (int i = 0; i < ready.size(); i++) {
+            ready.get(i).uploadMesh(vertexData.get(i));
+        }
+    }
+
+    // Generates one chunk right here on the calling thread. Mostly for tests; the game streams chunks instead.
+    public void loadChunk(Vector3i position) {
+        if (!states.isLoaded(position)) {
+            states.add(loader.generate(position));
         }
     }
 
     // Ambient occlusion reads blocks diagonally across chunk corners, so all 8 neighbours are needed
     public boolean hasAllNeighbours(Vector3i position) {
-        for (int dx = -1; dx <= 1; dx++) {
-            for (int dz = -1; dz <= 1; dz++) {
-                if ((dx != 0 || dz != 0) && !chunks.containsKey(new Vector3i(position.x + dx, 0, position.z + dz))) {
-                    return false;
-                }
-            }
-        }
-        return true;
-    }
-
-    // A chunk is meshed once, when all 8 neighbours exist, so loading never forces a rebuild
-    private int buildPendingMeshes(int limit) {
-        int built = 0;
-        Iterator<Vector3i> iterator = pendingMeshes.iterator();
-        while (iterator.hasNext() && built < limit) {
-            Vector3i position = iterator.next();
-            iterator.remove();
-            Chunk chunk = chunks.get(position);
-            if (chunk == null || chunk.hasMesh() || !hasAllNeighbours(position)) continue;
-            chunk.buildMesh();
-            built++;
-        }
-        return built;
+        return states.hasAllNeighbours(position);
     }
 
     public Chunk getChunk(Vector3f world_position) {
@@ -74,7 +140,7 @@ public class ChunkManager {
     }
 
     public Chunk getChunk(Vector3i position) {
-        return chunks.get(position);
+        return states.get(position);
     }
 
     public boolean isBlockAt(Vector3i world_position) {
@@ -146,87 +212,23 @@ public class ChunkManager {
         }
     }
 
-    // Loads and meshes every chunk in the square around centre. Generation and mesh building are spread over
-    // all cores, then the meshes are uploaded here, so this must be called on the render thread.
-    public void loadChunksInRadius(Vector3i centre, int radius) {
-        List<Vector3i> missing = new ArrayList<>();
-        for (int x = centre.x - radius; x <= centre.x + radius; x++) {
-            for (int z = centre.z - radius; z <= centre.z + radius; z++) {
-                Vector3i pos = new Vector3i(x, 0, z);
-                if (!chunks.containsKey(pos)) {
-                    missing.add(pos);
-                }
-            }
-        }
-
-        missing.parallelStream().forEach(pos ->
-                chunks.putIfAbsent(pos, new Chunk(pos, this, terrainGenerator.generateChunkTerrain(pos))));
-
-        List<Chunk> ready = new ArrayList<>();
-        for (Chunk chunk : chunks.values()) {
-            if (!chunk.hasMesh() && hasAllNeighbours(chunk.getChunkPosition())) {
-                ready.add(chunk);
-            }
-        }
-        List<int[]> vertexData = ready.parallelStream().map(Chunk::buildVertexData).toList();
-        for (int i = 0; i < ready.size(); i++) {
-            ready.get(i).uploadMesh(vertexData.get(i));
-        }
-
-        // Edge chunks wait for neighbours that the chunk loader will stream in later
-        for (Vector3i pos : missing) {
-            if (!chunks.get(pos).hasMesh()) {
-                pendingMeshes.add(pos);
-            }
-        }
-    }
-
-    // Safe to call from several threads at once
-    public void loadChunkAsync(Vector3i position) {
-        if (!chunks.containsKey(position)) {
-            byte[][][] generatedBlocks = terrainGenerator.generateChunkTerrain(position);
-            Chunk chunk = new Chunk(position, this, generatedBlocks);
-            if (chunks.putIfAbsent(position, chunk) == null) {
-                chunksToBuild.add(position);
-            }
-        }
-    }
-
-    public void buildQueuedMeshes() {
-        Chunk toClean;
-        while((toClean = cleanupQueue.poll()) != null) {
-            toClean.cleanup();
-        }
-
-        int maxMeshesPerFrame = 2;
-
-        Vector3i loaded;
-        while ((loaded = chunksToBuild.poll()) != null) {
-            queueMeshCandidates(loaded);
-        }
-        buildPendingMeshes(maxMeshesPerFrame);
-    }
-
     public void unloadChunk(Vector3i position) {
-        Chunk chunk = chunks.remove(position);
-        if (chunk != null) {
-            cleanupQueue.add(chunk);
-        }
+        states.remove(position).ifPresent(Chunk::cleanup);
     }
-
 
     public boolean isChunkLoaded(Vector3i position) {
-        return chunks.containsKey(position);
+        return states.isLoaded(position);
     }
 
     public Set<Vector3i> getLoadedChunks() {
-        return new HashSet<>(chunks.keySet());
+        return new HashSet<>(states.positions());
     }
 
+    // Stops the workers first so nothing new arrives, then frees every chunk's GPU buffers
     public void cleanup() {
-        for (Chunk chunk : chunks.values()) {
+        loader.shutdown();
+        for (Chunk chunk : states.removeAll()) {
             chunk.cleanup();
         }
-        chunks.clear();
     }
 }

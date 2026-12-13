@@ -15,7 +15,6 @@ public class World {
     private final long seed;
     private final ChunkManager chunkManager;
     private final SaveManager saveManager;
-    private final ChunkLoader chunkLoader;
     private final Player player;
     private final LodManager lodManager;
     // Late afternoon sun, around 4-5 pm: low enough for long shadows, off-axis so each side gets a different shade
@@ -25,6 +24,9 @@ public class World {
     private final int DETAIL_DISTANCE = 32;
     private final int LOD_SPREAD = 1;
     private final int RENDER_DISTANCE = 128;
+    // Full chunks are kept out to the detail distance plus one ring, so the edge chunks have all their
+    // neighbours and can be meshed
+    private final int LOAD_DISTANCE = DETAIL_DISTANCE + 1;
 
     public World(String name, Player player, long seed) {
         this.name = name;
@@ -43,16 +45,15 @@ public class World {
             }
         }
 
-        // Full chunks are only kept near the player, plus one ring so edge chunks can be meshed
+        // Load and mesh everything around the spawn before the first frame, using all the workers.
+        // After this, ChunkManager.update streams chunks in and out as the player moves.
         Vector3i spawnChunk = new Vector3i(0, 0, 0);
-        chunkManager.loadChunksInRadius(spawnChunk, DETAIL_DISTANCE + 1);
+        chunkManager.loadAround(spawnChunk, LOAD_DISTANCE);
+        chunkManager.buildAllQueuedMeshes();
 
         lodManager = new LodManager(new TerrainGenerator(seed), chunkManager, DETAIL_DISTANCE, RENDER_DISTANCE, LOD_SPREAD);
         lodManager.update(spawnChunk);
         lodManager.buildAll();
-
-        chunkLoader = new ChunkLoader(chunkManager, player, DETAIL_DISTANCE + 1);
-        chunkLoader.start();
     }
 
     public void render(Frustum frustum, Vector3f cameraPosition, int chunkOffsetUniform, int voxelScaleUniform) {
@@ -80,8 +81,9 @@ public class World {
     }
 
     public void update(){
-        chunkManager.buildQueuedMeshes();
-        lodManager.update(playerChunk());
+        Vector3i playerChunk = playerChunk();
+        chunkManager.update(playerChunk, LOAD_DISTANCE);
+        lodManager.update(playerChunk);
     }
 
     public int getSurfaceHeight(Vector3i worldPosition){
@@ -94,7 +96,7 @@ public class World {
     }
 
     public void cleanup(){
-        chunkLoader.stopLoading();
+        // Also stops the chunk worker threads
         chunkManager.cleanup();
         lodManager.cleanup();
     }

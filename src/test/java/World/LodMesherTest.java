@@ -219,7 +219,7 @@ class LodMesherTest {
         int lodQuads = LodMesher.buildVertexData(node, generator).length / 4;
 
         ChunkManager chunkManager = new ChunkManager(2);
-        for (int x = -1; x <= 4; x++) for (int z = -1; z <= 4; z++) chunkManager.loadChunkAsync(new org.joml.Vector3i(x, 0, z));
+        for (int x = -1; x <= 4; x++) for (int z = -1; z <= 4; z++) chunkManager.loadChunk(new org.joml.Vector3i(x, 0, z));
         int fullQuads = 0;
         for (int x = 0; x < 4; x++) for (int z = 0; z < 4; z++) {
             fullQuads += chunkManager.getChunk(new org.joml.Vector3i(x, 0, z)).buildVertexData().length / 4;

@@ -10,10 +10,9 @@ public class Chunk {
     public static final int CHUNK_HEIGHT = 256;
     public static final int SECTION_HEIGHT = 16;
     public static final int SECTION_COUNT = CHUNK_HEIGHT / SECTION_HEIGHT;
-    private static final int SECTION_VOLUME = CHUNK_SIZE * SECTION_HEIGHT * CHUNK_SIZE;
 
-    // Sections that contain only air stay null
-    private final byte[][] sections = new byte[SECTION_COUNT][];
+    // The column is a stack of 16x16x16 sections. A section that is all air holds no block array.
+    private final ChunkSection[] sections = new ChunkSection[SECTION_COUNT];
     private ChunkMesh chunkMesh;
     private boolean meshed = false;
     private int meshMinY = 0;
@@ -26,6 +25,9 @@ public class Chunk {
     public Chunk(Vector3i position, ChunkManager chunkManager, byte[][][] loadedBlocks){
         this.chunkPosition = position;
         this.chunkManager = chunkManager;
+        for (int i = 0; i < SECTION_COUNT; i++) {
+            sections[i] = new ChunkSection();
+        }
 
         int sizeX = Math.min(loadedBlocks.length, CHUNK_SIZE);
         for (int x = 0; x < sizeX; x++) {
@@ -42,10 +44,6 @@ public class Chunk {
         }
     }
 
-    private static int index(int x, int y, int z) {
-        return ((y & (SECTION_HEIGHT - 1)) << 8) | (z << 4) | x;
-    }
-
     private static void checkBounds(int x, int y, int z) {
         if(x >= CHUNK_SIZE || x < 0){
             throw new RuntimeException("Accessing x coordinate outside the chunk");
@@ -58,20 +56,13 @@ public class Chunk {
         }
     }
 
+    // y / 16 picks the section, y % 16 is the height inside it
     byte blockAt(int x, int y, int z) {
-        byte[] section = sections[y / SECTION_HEIGHT];
-        return section == null ? 0 : section[index(x, y, z)];
+        return sections[y / SECTION_HEIGHT].getBlock(x, y % SECTION_HEIGHT, z);
     }
 
     private void writeBlock(int x, int y, int z, byte blockType) {
-        int sectionIndex = y / SECTION_HEIGHT;
-        byte[] section = sections[sectionIndex];
-        if (section == null) {
-            if (blockType == 0) return;
-            section = new byte[SECTION_VOLUME];
-            sections[sectionIndex] = section;
-        }
-        section[index(x, y, z)] = blockType;
+        sections[y / SECTION_HEIGHT].setBlock(x, y % SECTION_HEIGHT, z, blockType);
     }
 
     public byte getBlock(int x, int y, int z){
@@ -88,7 +79,7 @@ public class Chunk {
     }
 
     public boolean isSectionAllocated(int sectionIndex) {
-        return sections[sectionIndex] != null;
+        return !sections[sectionIndex].isEmpty();
     }
 
     private Chunk neighbour(int dx, int dz) {
@@ -126,12 +117,12 @@ public class Chunk {
         int count = 0;
 
         for (int sectionIndex = 0; sectionIndex < SECTION_COUNT; sectionIndex++) {
-            byte[] section = sections[sectionIndex];
-            if (section == null) continue;
+            ChunkSection section = sections[sectionIndex];
+            if (section.isEmpty()) continue;
             int baseY = sectionIndex * SECTION_HEIGHT;
 
-            for (int i = 0; i < SECTION_VOLUME; i++) {
-                byte block = section[i];
+            for (int i = 0; i < ChunkSection.VOLUME; i++) {
+                byte block = section.blockAtIndex(i);
                 if (block == 0) continue;
                 int x = i & 15;
                 int z = (i >> 4) & 15;

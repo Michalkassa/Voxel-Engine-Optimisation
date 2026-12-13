@@ -1,127 +1,179 @@
 package World;
 
-import Entity.Player;
-import org.joml.Vector3f;
 import org.joml.Vector3i;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import java.util.HashSet;
-import java.util.Set;
-import java.util.concurrent.Callable;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
-import java.util.function.BooleanSupplier;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class ChunkLoaderTest {
 
+    private static final long SEED = 42;
     private static final long TIMEOUT_MS = 10_000;
 
-    private ChunkManager chunkManager;
-    private Player player;
+    private TerrainGenerator generator;
     private ChunkLoader loader;
 
     @BeforeEach
     void setUp() {
-        chunkManager = new ChunkManager(42);
-        player = new Player(new Vector3f(8, 100, 8), new Vector3f(0.75f, 1.7f, 0.75f));
+        generator = new TerrainGenerator(SEED);
+        loader = new ChunkLoader(generator, null);
     }
 
     @AfterEach
     void tearDown() {
-        if (loader != null) loader.stopLoading();
+        loader.shutdown();
     }
 
-    private static void waitUntil(BooleanSupplier condition, String message) throws InterruptedException {
+    private List<ChunkLoader.LoadResult> waitForResults(ChunkLoader source, int count) throws InterruptedException {
+        List<ChunkLoader.LoadResult> results = new ArrayList<>();
         long deadline = System.currentTimeMillis() + TIMEOUT_MS;
-        while (!condition.getAsBoolean()) {
-            if (System.currentTimeMillis() > deadline) fail(message);
-            Thread.sleep(10);
-        }
-    }
-
-    private static Set<Vector3i> square(int centreX, int centreZ, int radius) {
-        Set<Vector3i> positions = new HashSet<>();
-        for (int x = centreX - radius; x <= centreX + radius; x++) {
-            for (int z = centreZ - radius; z <= centreZ + radius; z++) {
-                positions.add(new Vector3i(x, 0, z));
+        while (results.size() < count) {
+            if (System.currentTimeMillis() > deadline) fail("only " + results.size() + " of " + count + " chunks finished");
+            Optional<ChunkLoader.LoadResult> result = source.poll();
+            if (result.isPresent()) {
+                results.add(result.get());
+            } else {
+                Thread.sleep(5);
             }
         }
-        return positions;
+        return results;
+    }
+
+    private void assertSeededTerrain(Chunk chunk) {
+        byte[][][] expected = generator.generateChunkTerrain(chunk.getChunkPosition());
+        for (int x = 0; x < Chunk.CHUNK_SIZE; x++) {
+            for (int y = 0; y < Chunk.CHUNK_HEIGHT; y++) {
+                for (int z = 0; z < Chunk.CHUNK_SIZE; z++) {
+                    assertEquals(expected[x][y][z], chunk.getBlock(x, y, z));
+                }
+            }
+        }
     }
 
     @Test
     void usesMoreThanOneWorkerWhenCoresAllow() {
         assertTrue(ChunkLoader.WORKER_COUNT >= 1);
-        if (Runtime.getRuntime().availableProcessors() > 3) {
+        if (Runtime.getRuntime().availableProcessors() > 2) {
             assertTrue(ChunkLoader.WORKER_COUNT > 1);
         }
     }
 
     @Test
-    void loadsEveryChunkWithinRenderDistance() throws InterruptedException {
-        loader = new ChunkLoader(chunkManager, player, 4);
-        loader.start();
-
-        Set<Vector3i> expected = square(0, 0, 4);
-        waitUntil(() -> chunkManager.getLoadedChunks().equals(expected), "chunks around the player did not all load");
+    void nothingIsFinishedBeforeAnythingIsRequested() {
+        assertTrue(loader.poll().isEmpty());
     }
 
     @Test
-    void followsThePlayerAndUnloadsChunksLeftBehind() throws InterruptedException {
-        loader = new ChunkLoader(chunkManager, player, 2);
-        loader.start();
-        waitUntil(() -> chunkManager.getLoadedChunks().equals(square(0, 0, 2)), "first area did not load");
-
-        player.setPosition(new Vector3f(10 * Chunk.CHUNK_SIZE + 8, 100, 8));
-
-        Set<Vector3i> expected = square(10, 0, 2);
-        waitUntil(() -> chunkManager.getLoadedChunks().equals(expected), "area around the new position did not load");
-    }
-
-    @Test
-    void stopLoadingEndsTheLoaderThread() throws InterruptedException {
-        loader = new ChunkLoader(chunkManager, player, 2);
-        loader.start();
-
-        loader.stopLoading();
-        loader.join(TIMEOUT_MS);
-
-        assertFalse(loader.isAlive());
-    }
-
-    @Test
-    void concurrentLoadsOfTheSameChunkKeepOneChunk() throws Exception {
-        int threads = 8;
-        Vector3i position = new Vector3i(3, 0, -2);
-        CountDownLatch start = new CountDownLatch(1);
-        ExecutorService pool = Executors.newFixedThreadPool(threads);
-        try {
-            List<Future<Chunk>> results = new ArrayList<>();
-            for (int i = 0; i < threads; i++) {
-                Callable<Chunk> load = () -> {
-                    start.await();
-                    chunkManager.loadChunkAsync(position);
-                    return chunkManager.getChunk(position);
-                };
-                results.add(pool.submit(load));
-            }
-            start.countDown();
-
-            Chunk first = results.get(0).get();
-            for (Future<Chunk> result : results) {
-                assertSame(first, result.get());
-            }
-            assertEquals(Set.of(position), chunkManager.getLoadedChunks());
-        } finally {
-            pool.shutdownNow();
+    void requestedChunksArriveInTheFinishedQueue() throws InterruptedException {
+        Set<Vector3i> requested = Set.of(new Vector3i(0, 0, 0), new Vector3i(-2, 0, 5), new Vector3i(7, 0, -1));
+        for (Vector3i position : requested) {
+            loader.request(position);
         }
+
+        Set<Vector3i> arrived = new HashSet<>();
+        for (ChunkLoader.LoadResult result : waitForResults(loader, requested.size())) {
+            assertTrue(result.succeeded());
+            assertEquals(result.position(), result.chunk().getChunkPosition());
+            arrived.add(result.position());
+        }
+        assertEquals(requested, arrived);
+        assertTrue(loader.poll().isEmpty(), "each chunk arrives once");
+    }
+
+    @Test
+    void requestedChunksUseTheSeededTerrain() throws InterruptedException {
+        loader.request(new Vector3i(-1, 0, 3));
+
+        assertSeededTerrain(waitForResults(loader, 1).get(0).chunk());
+    }
+
+    @Test
+    void changingTheRequestedVectorAfterwardsDoesNotChangeTheRequest() throws InterruptedException {
+        Vector3i position = new Vector3i(4, 0, 4);
+        loader.request(position);
+        position.set(100, 0, 100);
+
+        assertEquals(new Vector3i(4, 0, 4), waitForResults(loader, 1).get(0).position());
+    }
+
+    @Test
+    void aFailedGenerationIsReportedInsteadOfLost() throws InterruptedException {
+        ChunkLoader failing = new ChunkLoader(new TerrainGenerator(SEED) {
+            @Override
+            public byte[][][] generateChunkTerrain(Vector3i chunkPosition) {
+                throw new IllegalStateException("generation failed on purpose");
+            }
+        }, null);
+        try {
+            failing.request(new Vector3i(1, 0, 1));
+
+            ChunkLoader.LoadResult result = waitForResults(failing, 1).get(0);
+
+            assertFalse(result.succeeded());
+            assertEquals(new Vector3i(1, 0, 1), result.position());
+            assertNull(result.chunk());
+        } finally {
+            failing.shutdown();
+        }
+    }
+
+    @Test
+    void loadAllWaitsAndReturnsChunksInTheGivenOrder() {
+        List<Vector3i> positions = List.of(new Vector3i(0, 0, 0), new Vector3i(1, 0, 0), new Vector3i(-3, 0, 2));
+
+        List<Chunk> chunks = loader.loadAll(positions);
+
+        assertEquals(positions.size(), chunks.size());
+        for (int i = 0; i < positions.size(); i++) {
+            assertEquals(positions.get(i), chunks.get(i).getChunkPosition());
+        }
+        assertSeededTerrain(chunks.get(2));
+        assertTrue(loader.poll().isEmpty(), "loadAll does not use the finished queue");
+    }
+
+    @Test
+    void loadAllFailsLoudlyWhenGenerationFails() {
+        ChunkLoader failing = new ChunkLoader(new TerrainGenerator(SEED) {
+            @Override
+            public byte[][][] generateChunkTerrain(Vector3i chunkPosition) {
+                throw new IllegalStateException("generation failed on purpose");
+            }
+        }, null);
+        try {
+            assertThrows(IllegalStateException.class, () -> failing.loadAll(List.of(new Vector3i())));
+        } finally {
+            failing.shutdown();
+        }
+    }
+
+    @Test
+    void buildAllVertexDataMatchesBuildingEachChunkOnItsOwn() {
+        List<Chunk> chunks = loader.loadAll(List.of(new Vector3i(0, 0, 0), new Vector3i(5, 0, 5)));
+
+        List<int[]> data = loader.buildAllVertexData(chunks);
+
+        assertEquals(2, data.size());
+        for (int i = 0; i < chunks.size(); i++) {
+            assertArrayEquals(chunks.get(i).buildVertexData(), data.get(i));
+        }
+    }
+
+    @Test
+    void shutdownStopsTheWorkersAndDropsEverythingStillQueued() {
+        for (int x = 0; x < 20; x++) {
+            loader.request(new Vector3i(x, 0, 0));
+        }
+
+        loader.shutdown();
+
+        assertTrue(loader.poll().isEmpty());
     }
 }
