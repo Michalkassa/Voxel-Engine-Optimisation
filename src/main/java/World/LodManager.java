@@ -40,7 +40,12 @@ public class LodManager {
 
     private final Map<LodNode, LodMesh> meshes = new HashMap<>();
     private final Set<LodNode> emptyNodes = new HashSet<>();
+    // The nodes the player's position calls for, and the nodes actually drawn. They differ for a few frames
+    // after the player moves: an area keeps its old nodes until all its new ones are ready.
     private List<LodNode> selection = new ArrayList<>();
+    private Set<LodNode> selected = new HashSet<>();
+    private List<LodNode> drawn = new ArrayList<>();
+    private boolean transitionPending;
     private final List<LodNode> buildQueue = new ArrayList<>();
     private Vector3i centreChunk;
 
@@ -61,21 +66,18 @@ public class LodManager {
             reselect();
         }
         buildQueued(MAX_BUILDS_PER_FRAME);
+        if (transitionPending) refreshDrawn();
     }
 
     public void buildAll() {
         buildQueued(Integer.MAX_VALUE);
+        if (transitionPending) refreshDrawn();
     }
 
     private void reselect() {
         selection = LodSelection.select(centreChunk.x, centreChunk.z, detailDistance, renderDistance, spread);
-        Set<LodNode> selected = new HashSet<>(selection);
-
-        meshes.entrySet().removeIf(entry -> {
-            if (selected.contains(entry.getKey())) return false;
-            entry.getValue().mesh.cleanup();
-            return true;
-        });
+        selected = new HashSet<>(selection);
+        transitionPending = true;
         emptyNodes.retainAll(selected);
 
         buildQueue.clear();
@@ -86,6 +88,27 @@ public class LodManager {
         }
         // Build from the player outwards so nearby detail appears first
         buildQueue.sort(Comparator.comparingInt((LodNode node) -> node.distanceInChunks(centreChunk.x, centreChunk.z)).reversed());
+    }
+
+    // Old meshes are freed only once nothing draws them, so an area never goes blank while its new meshes are built
+    private void refreshDrawn() {
+        drawn = LodTransition.nodesToDraw(selection, drawn, this::isReady);
+        Set<LodNode> drawnNodes = new HashSet<>(drawn);
+        meshes.entrySet().removeIf(entry -> {
+            if (selected.contains(entry.getKey()) || drawnNodes.contains(entry.getKey())) return false;
+            entry.getValue().mesh.cleanup();
+            return true;
+        });
+        transitionPending = !drawnNodes.equals(selected);
+    }
+
+    private boolean isReady(LodNode node) {
+        if (node.level() == 0) {
+            // hasMesh rather than hasVisibleMesh: a meshed chunk with no faces is ready too
+            Chunk chunk = chunkManager.getChunk(node.chunkPosition());
+            return chunk != null && chunk.hasMesh();
+        }
+        return meshes.containsKey(node) || emptyNodes.contains(node);
     }
 
     private void buildQueued(int limit) {
@@ -121,7 +144,7 @@ public class LodManager {
         visibleChunks.clear();
         visibleNodes.clear();
 
-        for (LodNode node : selection) {
+        for (LodNode node : drawn) {
             float minX = node.minChunkX() * Chunk.CHUNK_SIZE - 0.5f;
             float minZ = node.minChunkZ() * Chunk.CHUNK_SIZE - 0.5f;
             float width = node.sizeInChunks() * Chunk.CHUNK_SIZE;
