@@ -83,8 +83,10 @@ public class Renderer {
 
     private float aspect_ratio;
     private float farPlane;
-    private final float nearPlane = 0.1f;
 
+
+    private static final boolean FOG_ENABLED = true;
+    private static final float NO_FOG_DISTANCE = 1e30f;
 
     private final float[] matBuffer = new float[16];
     private final int[] viewport = new int[4];
@@ -122,7 +124,7 @@ public class Renderer {
         glUniform1i(shadow_map, SHADOW_MAP_UNIT);
         glUniform1f(shadow_texel, 1f / SHADOW_RESOLUTION);
 
-        float fogEnd = world.getRenderDistance() * Chunk.CHUNK_SIZE;
+        float fogEnd = FOG_ENABLED ? world.getRenderDistance() * Chunk.CHUNK_SIZE : NO_FOG_DISTANCE;
         glUniform1i(sky, SKYBOX_UNIT);
         glUniform1f(fog_start, fogEnd * FOG_START_FRACTION);
         glUniform1f(fog_end, fogEnd);
@@ -141,7 +143,6 @@ public class Renderer {
         GLFW.glfwGetWindowSize(GLFW.glfwGetCurrentContext(), width, height);
 
         aspect_ratio = (float) width[0] / height[0];
-
         farPlane = Math.max(PROJECTION_MAX_DISTANCE, (world.getRenderDistance() + 2) * Chunk.CHUNK_SIZE * 1.5f);
         projection.perspective((float)Math.toRadians(camera.getFOV()), aspect_ratio, 0.1f, farPlane);
 
@@ -161,7 +162,9 @@ public class Renderer {
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
         camera.getViewMatrix(view);
-        projection.setPerspective((float)Math.toRadians(camera.getFOV()), aspect_ratio, nearPlane, farPlane);
+        float fov = (float) Math.toRadians(camera.getFOV());
+        float nearPlane = NearPlane.distance(camera.position.y, fov, aspect_ratio);
+        projection.setPerspective(fov, aspect_ratio, nearPlane, farPlane);
         skybox.render(projection, view, SKYBOX_UNIT);
         shader.bind();
 
