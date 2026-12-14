@@ -15,8 +15,8 @@ public class Player extends LivingEntity {
 
     private static final float MOVE_SPEED = 6f;
     private static final float JUMP_FORCE = 9f;
-    private static final float FLY_SPEED = 20f;
-    private static final float FLY_VERTICAL_SPEED = 8f;
+    private static final float FLY_SPEED = 200f;
+    private static final float FLY_VERTICAL_SPEED = 400f;
     private static final float DOUBLE_TAP_WINDOW = 0.3f;
     private static final float BREAK_INTERVAL = 0.25f;
     private static final float PLACE_INTERVAL = 0.25f;
@@ -36,7 +36,7 @@ public class Player extends LivingEntity {
     private float yaw = 0.0f;   // Rotation around Y axis
     private float pitch = 0.0f; // Rotation around X axis
     private float default_fov = 80.0f;
-    private float zoom_fov = 20.0f;
+    private float zoom_fov = 5.0f;
     private Vector3f forward;
     private Vector3f right;
 

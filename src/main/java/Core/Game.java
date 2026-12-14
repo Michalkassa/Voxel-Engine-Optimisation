@@ -1,17 +1,21 @@
 package Core;
+import java.util.Random;
+
+import org.joml.Vector3f;
+import org.joml.Vector3i;
+import org.lwjgl.glfw.GLFW;
+import static org.lwjgl.glfw.GLFW.glfwGetTime;
+import static org.lwjgl.glfw.GLFW.glfwMakeContextCurrent;
+import static org.lwjgl.glfw.GLFW.glfwPollEvents;
+import static org.lwjgl.glfw.GLFW.glfwSwapBuffers;
+import static org.lwjgl.glfw.GLFW.glfwSwapInterval;
+import org.lwjgl.opengl.GL;
+
 import Entity.NPC;
 import Entity.NPCSpawner;
 import Entity.Player;
 import UI.HudRenderer;
 import World.World;
-import org.joml.Vector3f;
-import org.joml.Vector3i;
-import org.lwjgl.glfw.GLFW;
-import org.lwjgl.opengl.GL;
-
-import java.util.Random;
-
-import static org.lwjgl.glfw.GLFW.*;
 
 
 public class Game {
@@ -35,7 +39,7 @@ public class Game {
         glfwMakeContextCurrent(window.getWindowId());
         GL.createCapabilities();
 
-        player = new Player(new Vector3f(0, 150, 0), new Vector3f(0.75f, 1.7f, 0.75f ));
+        player = new Player(new Vector3f(0, 0, 0), new Vector3f(0.75f, 1.7f, 0.75f ));
         world = new World("MyWorld", player, 2);
         player.getCamera().setRaycast(new Raycast(world, 4));
         player.setPosition(new Vector3f(0,world.getSurfaceHeight(new Vector3i(0,0,0))+1,0));
