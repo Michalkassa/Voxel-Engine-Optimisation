@@ -3,9 +3,9 @@ package Core;
 import static org.lwjgl.opengl.GL46.*;
 
 public class Mesh {
-    private int VAO;
-    private int VBO;
-    private int EBO;
+    private int vao;
+    private int vbo;
+    private int ebo;
     private int vertexCount;
 
     private boolean indexed;
@@ -14,18 +14,18 @@ public class Mesh {
         vertexCount = indices.length;
         indexed = true;
 
-        EBO = glGenBuffers();
-        VAO = glGenVertexArrays();
-        VBO = glGenBuffers();
+        ebo = glGenBuffers();
+        vao = glGenVertexArrays();
+        vbo = glGenBuffers();
 
-        glBindVertexArray(VAO);
+        glBindVertexArray(vao);
 
         //VBO
-        glBindBuffer(GL_ARRAY_BUFFER,VBO);
+        glBindBuffer(GL_ARRAY_BUFFER,vbo);
         glBufferData(GL_ARRAY_BUFFER,vertices,GL_STATIC_DRAW);
 
         //EBO
-        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
+        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ebo);
         glBufferData(GL_ELEMENT_ARRAY_BUFFER, indices,GL_STATIC_DRAW);
 
         //vertex attribute layout
@@ -44,13 +44,13 @@ public class Mesh {
 
         indexed = false;
 
-        VAO = glGenVertexArrays();
-        VBO = glGenBuffers();
+        vao = glGenVertexArrays();
+        vbo = glGenBuffers();
 
-        glBindVertexArray(VAO);
+        glBindVertexArray(vao);
 
         //VBO
-        glBindBuffer(GL_ARRAY_BUFFER,VBO);
+        glBindBuffer(GL_ARRAY_BUFFER,vbo);
         glBufferData(GL_ARRAY_BUFFER,vertices,GL_STATIC_DRAW);
 
         //vertex attribute layout
@@ -60,12 +60,12 @@ public class Mesh {
         glVertexAttribPointer(1, 2, GL_FLOAT, false, 5 * Float.BYTES, 3 * Float.BYTES);
         glEnableVertexAttribArray(1);
 
-        glBindVertexArray(VAO);
+        glBindVertexArray(vao);
         glBindBuffer(GL_ARRAY_BUFFER, 0);
     }
 
     public void draw(){
-        glBindVertexArray(VAO);
+        glBindVertexArray(vao);
         if(indexed) {
             glDrawElements(GL_TRIANGLES, vertexCount, GL_UNSIGNED_INT, 0);
         }else{
@@ -74,8 +74,8 @@ public class Mesh {
     }
 
     public void cleanup(){
-        glDeleteVertexArrays(VAO);
-        glDeleteBuffers(VBO);
-        glDeleteBuffers(EBO);
+        glDeleteVertexArrays(vao);
+        glDeleteBuffers(vbo);
+        glDeleteBuffers(ebo);
     }
 }

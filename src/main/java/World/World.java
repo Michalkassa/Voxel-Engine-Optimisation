@@ -21,10 +21,10 @@ public class World {
     private final LodManager lodManager;
     // Late afternoon sun, around 4-5 pm: low enough for long shadows, off-axis so each side gets a different shade
     private final Sun sun = new Sun(25f, 30f);
-    private final int DETAIL_DISTANCE = 20;
-    private final int LOD_SPREAD = 1;
-    private final int RENDER_DISTANCE = 256;
-    private final int LOAD_DISTANCE = DETAIL_DISTANCE + 1;
+    private static final int DETAIL_DISTANCE = 20;
+    private static final int LOD_SPREAD = 1;
+    private static final int RENDER_DISTANCE = 256;
+    private static final int LOAD_DISTANCE = DETAIL_DISTANCE + 1;
 
     public World(String name, Player player, long seed) {
         this.name = name;

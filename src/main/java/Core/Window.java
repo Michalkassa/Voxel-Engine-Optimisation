@@ -5,15 +5,15 @@ import static org.lwjgl.glfw.GLFW.*;
 
 public class Window {
 
-    private static long WINDOW_ID;
-    private final int WIDTH;
-    private final int HEIGHT;
-    private final String TITLE;
+    private static long windowId;
+    private final int width;
+    private final int height;
+    private final String title;
 
     public Window(int width, int height, String title){
-        this.WIDTH = width;
-        this.HEIGHT = height;
-        this.TITLE = title;
+        this.width = width;
+        this.height = height;
+        this.title = title;
     }
 
     public void create() {
@@ -24,9 +24,9 @@ public class Window {
         glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
         glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
 
-        WINDOW_ID = glfwCreateWindow(WIDTH, HEIGHT, TITLE, 0, 0);
+        windowId = glfwCreateWindow(width, height, title, 0, 0);
 
-        glfwSetInputMode(WINDOW_ID, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
+        glfwSetInputMode(windowId, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
     }
 
     public void update(){
@@ -34,17 +34,17 @@ public class Window {
     }
 
     public boolean ShouldClose(){
-        return glfwWindowShouldClose(WINDOW_ID);
+        return glfwWindowShouldClose(windowId);
     }
 
 
     public void cleanup(){
-        glfwDestroyWindow(WINDOW_ID);
+        glfwDestroyWindow(windowId);
         glfwTerminate();
     }
 
     public long getWindowId(){
-        return WINDOW_ID;
+        return windowId;
     }
 
 

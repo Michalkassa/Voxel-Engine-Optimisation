@@ -42,19 +42,19 @@ public class Renderer {
     private Frustum frustum;
     private World world;
 
-    private final float PROJECTION_MAX_DISTANCE = 2048f;
-    private int chunk_offset;
-    private int voxel_scale;
-    private int view_transform ;
-    private int  projection_transform;
-    private int camera_position;
-    private int sun_direction;
-    private int light_space;
-    private int shadow_map;
-    private int shadow_texel;
+    private static final float PROJECTION_MAX_DISTANCE = 2048f;
+    private int chunkOffsetUniform;
+    private int voxelScaleUniform;
+    private int viewTransformUniform ;
+    private int  projectionTransformUniform;
+    private int cameraPositionUniform;
+    private int sunDirectionUniform;
+    private int lightSpaceUniform;
+    private int shadowMapUniform;
+    private int shadowTexelUniform;
     private int sky;
-    private int fog_start;
-    private int fog_end;
+    private int fogStartUniform;
+    private int fogEndUniform;
 
     // Sky colour used when there are no skybox images
     private static final Vector3f SKY_COLOUR = new Vector3f(0.24f, 0.54f, 0.9f);
@@ -77,11 +77,11 @@ public class Renderer {
     private ShadowMap shadowMap;
     private final ShadowProjection shadowProjection = new ShadowProjection(SHADOW_RADIUS, SHADOW_DEPTH, SHADOW_RESOLUTION);
     private final Frustum shadowFrustum = new Frustum();
-    private int shadow_chunk_offset;
-    private int shadow_voxel_scale;
-    private int shadow_light_space;
+    private int shadowChunkOffsetUniform;
+    private int shadowVoxelScaleUniform;
+    private int shadowLightSpaceUniform;
 
-    private float aspect_ratio;
+    private float aspectRatio;
     private float farPlane;
 
 
@@ -107,32 +107,32 @@ public class Renderer {
         projection = new Matrix4f().identity();
         frustum = new Frustum();
 
-        chunk_offset = glGetUniformLocation(shader.getShaderProgram(), "chunk_offset");
-        voxel_scale = glGetUniformLocation(shader.getShaderProgram(), "voxel_scale");
-        view_transform = glGetUniformLocation(shader.getShaderProgram(), "view_transform");
-        projection_transform = glGetUniformLocation(shader.getShaderProgram(), "projection_transform");
-        camera_position = glGetUniformLocation(shader.getShaderProgram(), "camera_position");
-        sun_direction = glGetUniformLocation(shader.getShaderProgram(), "sun_direction");
-        light_space = glGetUniformLocation(shader.getShaderProgram(), "light_space");
-        shadow_map = glGetUniformLocation(shader.getShaderProgram(), "shadow_map");
-        shadow_texel = glGetUniformLocation(shader.getShaderProgram(), "shadow_texel");
+        chunkOffsetUniform = glGetUniformLocation(shader.getShaderProgram(), "chunk_offset");
+        voxelScaleUniform = glGetUniformLocation(shader.getShaderProgram(), "voxel_scale");
+        viewTransformUniform = glGetUniformLocation(shader.getShaderProgram(), "view_transform");
+        projectionTransformUniform = glGetUniformLocation(shader.getShaderProgram(), "projection_transform");
+        cameraPositionUniform = glGetUniformLocation(shader.getShaderProgram(), "camera_position");
+        sunDirectionUniform = glGetUniformLocation(shader.getShaderProgram(), "sun_direction");
+        lightSpaceUniform = glGetUniformLocation(shader.getShaderProgram(), "light_space");
+        shadowMapUniform = glGetUniformLocation(shader.getShaderProgram(), "shadow_map");
+        shadowTexelUniform = glGetUniformLocation(shader.getShaderProgram(), "shadow_texel");
         sky = glGetUniformLocation(shader.getShaderProgram(), "sky");
-        fog_start = glGetUniformLocation(shader.getShaderProgram(), "fog_start");
-        fog_end = glGetUniformLocation(shader.getShaderProgram(), "fog_end");
+        fogStartUniform = glGetUniformLocation(shader.getShaderProgram(), "fog_start");
+        fogEndUniform = glGetUniformLocation(shader.getShaderProgram(), "fog_end");
 
         shader.bind();
-        glUniform1i(shadow_map, SHADOW_MAP_UNIT);
-        glUniform1f(shadow_texel, 1f / SHADOW_RESOLUTION);
+        glUniform1i(shadowMapUniform, SHADOW_MAP_UNIT);
+        glUniform1f(shadowTexelUniform, 1f / SHADOW_RESOLUTION);
 
         float fogEnd = FOG_ENABLED ? world.getRenderDistance() * Chunk.CHUNK_SIZE : NO_FOG_DISTANCE;
         glUniform1i(sky, SKYBOX_UNIT);
-        glUniform1f(fog_start, fogEnd * FOG_START_FRACTION);
-        glUniform1f(fog_end, fogEnd);
+        glUniform1f(fogStartUniform, fogEnd * FOG_START_FRACTION);
+        glUniform1f(fogEndUniform, fogEnd);
 
         shadowShader = new Shader("/shaders/shadowVertexShader.glsl", "/shaders/shadowFragmentShader.glsl");
-        shadow_chunk_offset = glGetUniformLocation(shadowShader.getShaderProgram(), "chunk_offset");
-        shadow_voxel_scale = glGetUniformLocation(shadowShader.getShaderProgram(), "voxel_scale");
-        shadow_light_space = glGetUniformLocation(shadowShader.getShaderProgram(), "light_space");
+        shadowChunkOffsetUniform = glGetUniformLocation(shadowShader.getShaderProgram(), "chunk_offset");
+        shadowVoxelScaleUniform = glGetUniformLocation(shadowShader.getShaderProgram(), "voxel_scale");
+        shadowLightSpaceUniform = glGetUniformLocation(shadowShader.getShaderProgram(), "light_space");
         shadowMap = new ShadowMap(SHADOW_RESOLUTION);
         skybox = new Skybox(SKYBOX_DIRECTORY, SKY_COLOUR);
         entityRenderer = new EntityRenderer();
@@ -142,9 +142,9 @@ public class Renderer {
         int[] height = new int[1];
         GLFW.glfwGetWindowSize(GLFW.glfwGetCurrentContext(), width, height);
 
-        aspect_ratio = (float) width[0] / height[0];
+        aspectRatio = (float) width[0] / height[0];
         farPlane = Math.max(PROJECTION_MAX_DISTANCE, (world.getRenderDistance() + 2) * Chunk.CHUNK_SIZE * 1.5f);
-        projection.perspective((float)Math.toRadians(camera.getFOV()), aspect_ratio, 0.1f, farPlane);
+        projection.perspective((float)Math.toRadians(camera.getFOV()), aspectRatio, 0.1f, farPlane);
 
         glEnable(GL_DEPTH_TEST);
         glEnable(GL_CULL_FACE);
@@ -163,16 +163,16 @@ public class Renderer {
 
         camera.getViewMatrix(view);
         float fov = (float) Math.toRadians(camera.getFOV());
-        float nearPlane = NearPlane.distance(camera.position.y, fov, aspect_ratio);
-        projection.setPerspective(fov, aspect_ratio, nearPlane, farPlane);
+        float nearPlane = NearPlane.distance(camera.position.y, fov, aspectRatio);
+        projection.setPerspective(fov, aspectRatio, nearPlane, farPlane);
         skybox.render(projection, view, SKYBOX_UNIT);
         shader.bind();
 
-        glUniformMatrix4fv(view_transform, false, view.get(matBuffer));
-        glUniformMatrix4fv(projection_transform, false, projection.get(matBuffer));
-        glUniform3f(camera_position, camera.position.x, camera.position.y, camera.position.z);
-        glUniform3f(sun_direction, sunDirection.x, sunDirection.y, sunDirection.z);
-        glUniformMatrix4fv(light_space, false, shadowProjection.getLightSpace().get(matBuffer));
+        glUniformMatrix4fv(viewTransformUniform, false, view.get(matBuffer));
+        glUniformMatrix4fv(projectionTransformUniform, false, projection.get(matBuffer));
+        glUniform3f(cameraPositionUniform, camera.position.x, camera.position.y, camera.position.z);
+        glUniform3f(sunDirectionUniform, sunDirection.x, sunDirection.y, sunDirection.z);
+        glUniformMatrix4fv(lightSpaceUniform, false, shadowProjection.getLightSpace().get(matBuffer));
 
         shadowMap.bindTexture(SHADOW_MAP_UNIT);
         skybox.bindTexture(SKYBOX_UNIT);
@@ -180,7 +180,7 @@ public class Renderer {
 
 
         frustum.update(projection,view);
-        world.render(frustum, camera.position, chunk_offset, voxel_scale);
+        world.render(frustum, camera.position, chunkOffsetUniform, voxelScaleUniform);
         entityRenderer.render(world.getEntityManager(), view, projection, sunDirection);
     }
 
@@ -192,7 +192,7 @@ public class Renderer {
         glGetIntegerv(GL_VIEWPORT, viewport);
         shadowMap.bindForWriting();
         shadowShader.bind();
-        glUniformMatrix4fv(shadow_light_space, false, shadowProjection.getLightSpace().get(matBuffer));
+        glUniformMatrix4fv(shadowLightSpaceUniform, false, shadowProjection.getLightSpace().get(matBuffer));
 
         // Terrain has no bottom faces, so both sides are drawn, and depths are pushed back a little
         // so lit surfaces don't shadow themselves
@@ -200,7 +200,7 @@ public class Renderer {
         glEnable(GL_POLYGON_OFFSET_FILL);
         glPolygonOffset(1.5f, 2f);
 
-        world.render(shadowFrustum, camera.position, shadow_chunk_offset, shadow_voxel_scale);
+        world.render(shadowFrustum, camera.position, shadowChunkOffsetUniform, shadowVoxelScaleUniform);
 
         glDisable(GL_POLYGON_OFFSET_FILL);
         glEnable(GL_CULL_FACE);

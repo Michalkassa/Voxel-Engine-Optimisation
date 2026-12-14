@@ -12,19 +12,19 @@ public class ChunkMesh {
 
     private static int sharedIndexBuffer = 0;
 
-    private final int VAO;
-    private final int VBO;
+    private final int vao;
+    private final int vbo;
     private final int indexCount;
 
     public ChunkMesh(int[] packedVertices, int quadCount) {
         indexCount = quadCount * INDICES_PER_QUAD;
 
-        VAO = glGenVertexArrays();
-        VBO = glGenBuffers();
+        vao = glGenVertexArrays();
+        vbo = glGenBuffers();
 
-        glBindVertexArray(VAO);
+        glBindVertexArray(vao);
 
-        glBindBuffer(GL_ARRAY_BUFFER, VBO);
+        glBindBuffer(GL_ARRAY_BUFFER, vbo);
         glBufferData(GL_ARRAY_BUFFER, packedVertices, GL_STATIC_DRAW);
 
         glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, getSharedIndexBuffer());
@@ -61,12 +61,12 @@ public class ChunkMesh {
     }
 
     public void draw() {
-        glBindVertexArray(VAO);
+        glBindVertexArray(vao);
         glDrawElements(GL_TRIANGLES, indexCount, GL_UNSIGNED_INT, 0L);
     }
 
     public void cleanup() {
-        glDeleteVertexArrays(VAO);
-        glDeleteBuffers(VBO);
+        glDeleteVertexArrays(vao);
+        glDeleteBuffers(vbo);
     }
 }

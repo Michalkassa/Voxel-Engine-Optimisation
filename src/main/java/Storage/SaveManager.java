@@ -14,7 +14,7 @@ public class SaveManager {
 
     String worldName;
     Save save;
-    private final int SAVE_BACKLOG = 10;
+    private static final int SAVE_BACKLOG = 10;
     private FileLoader fileLoader;
 
     public SaveManager(String worldName)

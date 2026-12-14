@@ -70,12 +70,12 @@ public class Chunk {
         return blockAt(x, y, z);
     }
 
-    public void setBlock(Vector3i relative_chunk_position, byte block_type){
-        int x = relative_chunk_position.x;
-        int y = relative_chunk_position.y;
-        int z = relative_chunk_position.z;
+    public void setBlock(Vector3i relativeChunkPosition, byte blockType){
+        int x = relativeChunkPosition.x;
+        int y = relativeChunkPosition.y;
+        int z = relativeChunkPosition.z;
         checkBounds(x, y, z);
-        writeBlock(x, y, z, block_type);
+        writeBlock(x, y, z, blockType);
     }
 
     public boolean isSectionAllocated(int sectionIndex) {

@@ -11,7 +11,7 @@ import World.ChunkManager;
  * entered the hit block through is known exactly.
  */
 public class Raycast {
-    private final float MAX_DISTANCE = 10f;
+    private static final float MAX_DISTANCE = 10f;
 
     private Vector3f origin;
     private Vector3f direction;

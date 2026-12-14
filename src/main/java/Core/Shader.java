@@ -10,23 +10,23 @@ import static org.lwjgl.opengl.GL20.*;
 
 public class Shader {
 
-    private int SHADER_PROGRAM;
+    private int shaderProgram;
 
     public Shader(String vertexShaderPath, String fragmentShaderPath){
 
         int vertexShader = createShader(vertexShaderPath, GL_VERTEX_SHADER);
         int fragmentShader = createShader(fragmentShaderPath, GL_FRAGMENT_SHADER);
-        SHADER_PROGRAM = glCreateProgram();
-        glAttachShader(SHADER_PROGRAM,vertexShader);
-        glAttachShader(SHADER_PROGRAM,fragmentShader);
-        glLinkProgram(SHADER_PROGRAM);
+        shaderProgram = glCreateProgram();
+        glAttachShader(shaderProgram,vertexShader);
+        glAttachShader(shaderProgram,fragmentShader);
+        glLinkProgram(shaderProgram);
 
         glDeleteShader(vertexShader);
         glDeleteShader(fragmentShader);
     }
 
     public void bind(){
-        glUseProgram(SHADER_PROGRAM);
+        glUseProgram(shaderProgram);
     }
 
     public void unbind(){
@@ -34,11 +34,11 @@ public class Shader {
     }
 
     public void cleanup(){
-        glDeleteProgram(SHADER_PROGRAM);
+        glDeleteProgram(shaderProgram);
     }
 
     public int getShaderProgram(){
-        return SHADER_PROGRAM;
+        return shaderProgram;
     }
     private static String loadFromFile(String path) {
         StringBuilder res = new StringBuilder();

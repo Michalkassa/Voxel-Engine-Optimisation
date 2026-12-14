@@ -9,18 +9,18 @@ public class Camera {
     public Vector3f position;
     public Vector3f target;
 
-    private float camera_yaw = 0.0f;
-    private float camera_pitch = 0.0f;
+    private float cameraYaw = 0.0f;
+    private float cameraPitch = 0.0f;
     private float fov;
     private Raycast raycast;
-    private final float INTERACTION_DISTANCE = 4f;
+    private static final float INTERACTION_DISTANCE = 4f;
 
     //TODO fix to private
     public Vector3f direction;
     public Vector3f up;
     public Vector3f right;
 
-    private final static Vector3f world_up = new Vector3f(0,1,0);
+    private final static Vector3f WORLD_UP = new Vector3f(0,1,0);
 
 
     public Camera(Vector3f positon, Vector3f target, float fov){
@@ -46,18 +46,18 @@ public class Camera {
 
     private void setDirection(float dt){
 
-        if (camera_pitch > 89) camera_pitch = 89;
-        if (camera_pitch < -89) camera_pitch = -89;
+        if (cameraPitch > 89) cameraPitch = 89;
+        if (cameraPitch < -89) cameraPitch = -89;
 
 
         float limit = (float) Math.toRadians(89.0f);
-        if (camera_pitch > limit) camera_pitch = limit;
-        if (camera_pitch < -limit) camera_pitch = -limit;
+        if (cameraPitch > limit) cameraPitch = limit;
+        if (cameraPitch < -limit) cameraPitch = -limit;
 
 
-        direction.x = (float) (Math.cos(camera_pitch) * Math.cos(camera_yaw));
-        direction.y = (float) (Math.sin(camera_pitch));
-        direction.z = (float) (Math.cos(camera_pitch) * Math.sin(camera_yaw));
+        direction.x = (float) (Math.cos(cameraPitch) * Math.cos(cameraYaw));
+        direction.y = (float) (Math.sin(cameraPitch));
+        direction.z = (float) (Math.cos(cameraPitch) * Math.sin(cameraYaw));
 
 
         direction.normalize();
@@ -66,7 +66,7 @@ public class Camera {
     public void update(float dt){
         //movement(dt);
         setDirection(dt);
-        right.set(direction).cross(world_up).normalize();
+        right.set(direction).cross(WORLD_UP).normalize();
         up.set(right).cross(direction).normalize();
     }
 
@@ -87,11 +87,11 @@ public class Camera {
     }
 
     public void setYaw(float yaw) {
-        camera_yaw = yaw;
+        cameraYaw = yaw;
     }
 
     public void setPitch(float pitch) {
-       camera_pitch = pitch;
+       cameraPitch = pitch;
     }
 
     public void setRaycast(Raycast raycast) {

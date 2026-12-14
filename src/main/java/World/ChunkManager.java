@@ -133,9 +133,9 @@ public class ChunkManager {
         return states.hasAllNeighbours(position);
     }
 
-    public Chunk getChunk(Vector3f world_position) {
-        int chunkX = Math.floorDiv((int) Math.floor(world_position.x + 0.5f), Chunk.CHUNK_SIZE);
-        int chunkZ = Math.floorDiv((int) Math.floor(world_position.z + 0.5f), Chunk.CHUNK_SIZE);
+    public Chunk getChunk(Vector3f worldPosition) {
+        int chunkX = Math.floorDiv((int) Math.floor(worldPosition.x + 0.5f), Chunk.CHUNK_SIZE);
+        int chunkZ = Math.floorDiv((int) Math.floor(worldPosition.z + 0.5f), Chunk.CHUNK_SIZE);
         return getChunk(new Vector3i(chunkX, 0, chunkZ));
     }
 
@@ -143,9 +143,9 @@ public class ChunkManager {
         return states.get(position);
     }
 
-    public boolean isBlockAt(Vector3i world_position) {
-        Vector3i chunkCoordinates = new Vector3i(Math.floorDiv(world_position.x, Chunk.CHUNK_SIZE), 0, Math.floorDiv(world_position.z, Chunk.CHUNK_SIZE));
-        Vector3i localCoordinates = new Vector3i(Math.floorMod(world_position.x, Chunk.CHUNK_SIZE), world_position.y, Math.floorMod(world_position.z, Chunk.CHUNK_SIZE));
+    public boolean isBlockAt(Vector3i worldPosition) {
+        Vector3i chunkCoordinates = new Vector3i(Math.floorDiv(worldPosition.x, Chunk.CHUNK_SIZE), 0, Math.floorDiv(worldPosition.z, Chunk.CHUNK_SIZE));
+        Vector3i localCoordinates = new Vector3i(Math.floorMod(worldPosition.x, Chunk.CHUNK_SIZE), worldPosition.y, Math.floorMod(worldPosition.z, Chunk.CHUNK_SIZE));
 
         Chunk chunk = getChunk(chunkCoordinates);
 
@@ -160,9 +160,9 @@ public class ChunkManager {
         }
     }
 
-    public byte getBlockAt(Vector3i world_position) {
-        Vector3i chunkCoordinates = new Vector3i(Math.floorDiv(world_position.x, Chunk.CHUNK_SIZE), 0, Math.floorDiv(world_position.z, Chunk.CHUNK_SIZE));
-        Vector3i localCoordinates = new Vector3i(Math.floorMod(world_position.x, Chunk.CHUNK_SIZE), world_position.y, Math.floorMod(world_position.z, Chunk.CHUNK_SIZE));
+    public byte getBlockAt(Vector3i worldPosition) {
+        Vector3i chunkCoordinates = new Vector3i(Math.floorDiv(worldPosition.x, Chunk.CHUNK_SIZE), 0, Math.floorDiv(worldPosition.z, Chunk.CHUNK_SIZE));
+        Vector3i localCoordinates = new Vector3i(Math.floorMod(worldPosition.x, Chunk.CHUNK_SIZE), worldPosition.y, Math.floorMod(worldPosition.z, Chunk.CHUNK_SIZE));
 
         Chunk chunk = getChunk(chunkCoordinates);
 
@@ -177,16 +177,16 @@ public class ChunkManager {
         }
     }
 
-    public void setBlockAt(Vector3i world_position, byte block_type) {
-        Vector3i chunkCoordinates = new Vector3i(Math.floorDiv(world_position.x, Chunk.CHUNK_SIZE), 0, Math.floorDiv(world_position.z, Chunk.CHUNK_SIZE));
-        Vector3i localCoordinates = new Vector3i(Math.floorMod(world_position.x, Chunk.CHUNK_SIZE), world_position.y, Math.floorMod(world_position.z, Chunk.CHUNK_SIZE));
+    public void setBlockAt(Vector3i worldPosition, byte blockType) {
+        Vector3i chunkCoordinates = new Vector3i(Math.floorDiv(worldPosition.x, Chunk.CHUNK_SIZE), 0, Math.floorDiv(worldPosition.z, Chunk.CHUNK_SIZE));
+        Vector3i localCoordinates = new Vector3i(Math.floorMod(worldPosition.x, Chunk.CHUNK_SIZE), worldPosition.y, Math.floorMod(worldPosition.z, Chunk.CHUNK_SIZE));
 
         Chunk chunk = getChunk(chunkCoordinates);
 
         if (chunk == null || localCoordinates.y < 0 || localCoordinates.y >= Chunk.CHUNK_HEIGHT) {
             throw new RuntimeException("Trying to set block that doesnt Exist");
         }
-        chunk.setBlock(localCoordinates, block_type);
+        chunk.setBlock(localCoordinates, blockType);
         if (chunk.hasMesh()) {
             chunk.buildMesh();
         }

@@ -24,12 +24,12 @@ import static org.lwjgl.stb.STBImage.stbi_set_flip_vertically_on_load;
 
 public class Texture {
 
-    private int TEXTURE_ID;
+    private int textureId;
 
     public Texture(String path){
 
-        TEXTURE_ID = glGenTextures();
-        glBindTexture(GL_TEXTURE_2D, TEXTURE_ID);
+        textureId = glGenTextures();
+        glBindTexture(GL_TEXTURE_2D, textureId);
         stbi_set_flip_vertically_on_load(true);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
@@ -70,10 +70,10 @@ public class Texture {
     }
 
     public void bind(){
-        glBindTexture(GL_TEXTURE_2D, TEXTURE_ID);
+        glBindTexture(GL_TEXTURE_2D, textureId);
     }
 
     public void cleanup(){
-        glDeleteTextures(TEXTURE_ID);
+        glDeleteTextures(textureId);
     }
 }

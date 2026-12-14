@@ -23,7 +23,7 @@ public class Skybox {
     private final Shader shader;
     // The skybox is a single triangle covering the screen, so it needs no vertex data, but core OpenGL still needs a VAO bound
     private final int emptyVao;
-    private final int inverse_view_projection;
+    private final int inverseViewProjection;
     private final int sky;
 
     private final Matrix4f viewProjection = new Matrix4f();
@@ -52,7 +52,7 @@ public class Skybox {
         glBindTexture(GL_TEXTURE_CUBE_MAP, 0);
 
         shader = new Shader("/shaders/skyboxVertexShader.glsl", "/shaders/skyboxFragmentShader.glsl");
-        inverse_view_projection = glGetUniformLocation(shader.getShaderProgram(), "inverse_view_projection");
+        inverseViewProjection = glGetUniformLocation(shader.getShaderProgram(), "inverse_view_projection");
         sky = glGetUniformLocation(shader.getShaderProgram(), "sky");
         emptyVao = glGenVertexArrays();
     }
@@ -111,7 +111,7 @@ public class Skybox {
         viewProjection.set(view).setTranslation(0f, 0f, 0f).mulLocal(projection).invert();
 
         shader.bind();
-        glUniformMatrix4fv(inverse_view_projection, false, viewProjection.get(matBuffer));
+        glUniformMatrix4fv(inverseViewProjection, false, viewProjection.get(matBuffer));
         glUniform1i(sky, textureUnit);
         bindTexture(textureUnit);
 

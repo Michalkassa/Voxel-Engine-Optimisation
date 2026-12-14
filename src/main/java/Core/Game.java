@@ -26,7 +26,7 @@ public class Game {
     private Player player;
     private HudRenderer hudRenderer;
 
-    private final float MAXIMUM_DELTA_TIME = 0.05f;
+    private static final float MAXIMUM_DELTA_TIME = 0.05f;
     private static final int NPC_COUNT = 5;
     private static final float NPC_MIN_SPAWN_DISTANCE = 4f;
     private static final float NPC_MAX_SPAWN_DISTANCE = 10f;
