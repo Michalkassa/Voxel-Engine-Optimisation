@@ -128,7 +128,9 @@ public class LodManager {
                 maxY = Math.max(maxY, y);
             }
             int scale = node.voxelScale();
-            meshes.put(node, new LodMesh(new ChunkMesh(data, data.length / ChunkMesh.VERTICES_PER_QUAD), minY * scale, maxY * scale));
+            int base = LodMesher.gridBase(scale);
+            meshes.put(node, new LodMesh(new ChunkMesh(data, data.length / ChunkMesh.VERTICES_PER_QUAD),
+                    base + minY * scale, base + maxY * scale));
         }
     }
 
@@ -180,7 +182,9 @@ public class LodManager {
 
         for (LodNode node : visibleNodes) {
             glUniform1f(voxelScaleUniform, node.voxelScale());
-            glUniform3f(chunkOffsetUniform, node.minChunkX() * Chunk.CHUNK_SIZE, 0, node.minChunkZ() * Chunk.CHUNK_SIZE);
+            // LOD voxels are counted up from their grid base, which keeps sea level on a voxel boundary
+            glUniform3f(chunkOffsetUniform, node.minChunkX() * Chunk.CHUNK_SIZE, LodMesher.gridBase(node.voxelScale()),
+                    node.minChunkZ() * Chunk.CHUNK_SIZE);
             meshes.get(node).mesh.draw();
         }
     }

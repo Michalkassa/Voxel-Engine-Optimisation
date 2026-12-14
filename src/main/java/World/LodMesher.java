@@ -73,9 +73,17 @@ public final class LodMesher {
         return Arrays.copyOf(buffer, count);
     }
 
-    // Rounds up so coarse terrain never sits below the full-detail surface it replaces
+    // Rounds down so coarse terrain sits at or below the finer, nearer terrain next to it: the step at an LOD
+    // boundary then faces away from the player and is hidden by the nearer terrain
     public static int voxelHeight(int heightInBlocks, int scale) {
-        return Math.max(1, (heightInBlocks + scale - 1) / scale);
+        return Math.max(1, Math.floorDiv(heightInBlocks - gridBase(scale), scale));
+    }
+
+    // World height of the bottom of voxel 0. The grid starts at or just below y = 0 so that sea level is always
+    // a voxel boundary, and water sits at sea level at every detail level.
+    public static int gridBase(int scale) {
+        int remainder = Math.floorMod(TerrainGenerator.SEA_LEVEL, scale);
+        return remainder == 0 ? 0 : remainder - scale;
     }
 
     private static int blockAt(TerrainGenerator.Column column, int top, int voxelY, int scale) {

@@ -43,12 +43,51 @@ class LodMesherTest {
     }
 
     @Test
-    void voxelHeightRoundsUp() {
+    void voxelHeightRoundsDownSoCoarseTerrainSitsBelowTheDetailItReplaces() {
+        // Scales that divide sea level (56) keep their grid at y = 0
         assertEquals(32, LodMesher.voxelHeight(64, 2));
-        assertEquals(33, LodMesher.voxelHeight(65, 2));
-        assertEquals(17, LodMesher.voxelHeight(65, 4));
+        assertEquals(32, LodMesher.voxelHeight(65, 2));
+        assertEquals(16, LodMesher.voxelHeight(65, 4));
+        assertEquals(16, LodMesher.voxelHeight(67, 4));
+        // Scale 16 starts its grid at y = -8, so its voxel tops are at 8, 24, 40, 56, 72...
+        assertEquals(4, LodMesher.voxelHeight(56, 16));
+        assertEquals(4, LodMesher.voxelHeight(71, 16));
+        assertEquals(5, LodMesher.voxelHeight(72, 16));
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {2, 4, 8, 16, 32, 64, 128, 256, 512})
+    void seaLevelIsAVoxelBoundaryAtEveryScale(int scale) {
+        int base = LodMesher.gridBase(scale);
+
+        assertEquals(0, (TerrainGenerator.SEA_LEVEL - base) % scale, "sea level off the grid, base " + base);
+        // The grid starts at or just below y = 0, never a whole voxel or more below it
+        assertTrue(base <= 0 && base > -scale, "base " + base);
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {1, 2, 3, 4, 5, 6, 7, 8, 9})
+    void waterTopFacesSitAtSeaLevelAtEveryLevel(int level) {
+        // Ground well below sea level, so every column is topped with water
+        LodNode node = new LodNode(level, 0, 0);
+        int scale = node.voxelScale();
+        int[] data = LodMesher.buildVertexData(node, new FlatGenerator(20));
+
+        int tops = 0;
+        for (int quad = 0; quad < data.length / 4; quad++) {
+            if (normal(data, quad).y < 0.5f) continue;
+            tops++;
+            int topInBlocks = LodMesher.gridBase(scale) + Chunk.unpackY(data[quad * 4]) * scale;
+            assertEquals(TerrainGenerator.SEA_LEVEL, topInBlocks, "level " + level);
+        }
+        assertEquals(16 * 16, tops);
+    }
+
+    @Test
+    void voxelHeightIsNeverLessThanOneVoxel() {
         assertEquals(1, LodMesher.voxelHeight(0, 8));
         assertEquals(1, LodMesher.voxelHeight(1, 16));
+        assertEquals(1, LodMesher.voxelHeight(200, 512));
     }
 
     @ParameterizedTest
@@ -83,10 +122,11 @@ class LodMesherTest {
         }
     }
 
-    @Test
-    void topSurfaceNeverSitsBelowSampledHeight() {
+    @ParameterizedTest
+    @ValueSource(ints = {1, 2, 3, 4, 5, 6, 7, 8})
+    void topSurfaceSitsWithinOneVoxelBelowSampledSurface(int level) {
         TerrainGenerator generator = new TerrainGenerator(4);
-        LodNode node = new LodNode(2, 1, 1);
+        LodNode node = new LodNode(level, 1, 1);
         int scale = node.voxelScale();
         int[] data = LodMesher.buildVertexData(node, generator);
 
@@ -98,7 +138,12 @@ class LodMesherTest {
             int k = (int) Math.min(a.z, c.z);
             int worldX = node.minChunkX() * 16 + i * scale + scale / 2;
             int worldZ = node.minChunkZ() * 16 + k * scale + scale / 2;
-            assertTrue(a.y * scale >= generator.getHeight(worldX, worldZ), "column " + i + "," + k);
+            int surface = generator.surfaceHeight(generator.getHeight(worldX, worldZ));
+            float topInBlocks = LodMesher.gridBase(scale) + a.y * scale;
+            String column = "level " + level + " column " + i + "," + k + ": top " + topInBlocks + ", surface " + surface;
+
+            assertTrue(topInBlocks <= surface, column + " sits above the surface");
+            assertTrue(topInBlocks > surface - scale, column + " sits more than a voxel below the surface");
         }
     }
 
