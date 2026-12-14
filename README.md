@@ -1,8 +1,37 @@
 # VoxelEngine
 
-A voxel engine in **Java** with **LWJGL 3** and **OpenGL 3.3**: infinite biome terrain, multithreaded chunk streaming, level of detail out to 128 chunks, sunlight, shadows, ambient occlusion and wandering NPCs.
+A voxel engine in **Java** with **LWJGL 3** and **OpenGL 3.3**: infinite biome terrain, multithreaded chunk streaming, level of detail out to 256 chunks by default (and up to 100 million), sunlight, shadows, ambient occlusion and wandering NPCs.
 
 <img src="docs/screenshots/progress-7.jpg" alt="Snow-capped stone mountains rising from grassland, shaded by sunlight and ambient occlusion" width="100%">
+
+## From the ground to 2 million blocks up
+
+Level of detail makes even an absurd render distance affordable. Each ring further out is drawn with blocks twice the size of the ring inside it, so the number of meshes grows with the number of rings, not with the area they cover. The near plane moves out as the camera climbs, so the depth buffer stays precise however high you fly.
+
+Taken on an Apple M4 at 3420 × 2090, with the FPS counter in the top left. The first shot uses the default settings (256 chunks, with fog). The rest use a render distance of **100,000,000 chunks**, 1.6 billion blocks, with the fog turned off.
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/altitude-ground.jpg" alt="Islands, beaches and snowy mountains seen from just above the ground" width="100%"></td>
+    <td width="50%"><img src="docs/screenshots/altitude-2k.jpg" alt="Hundreds of islands and lakes reaching to the horizon, seen from 2,000 blocks up" width="100%"></td>
+  </tr>
+  <tr>
+    <td align="center">Near the ground, default settings: <b>140 FPS</b></td>
+    <td align="center">2,000 blocks up: <b>59 FPS</b></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/altitude-20k.jpg" alt="Terrain shrunk to a fine texture all the way to a straight horizon, seen from 20,000 blocks up" width="100%"></td>
+    <td width="50%"><img src="docs/screenshots/altitude-200k.jpg" alt="Terrain as fine noise with the level of detail rings faintly visible, seen from 200,000 blocks up" width="100%"></td>
+  </tr>
+  <tr>
+    <td align="center">20,000 blocks up: <b>50 FPS</b></td>
+    <td align="center">200,000 blocks up: <b>69 FPS</b></td>
+  </tr>
+</table>
+
+<img src="docs/screenshots/altitude-2m.jpg" alt="Looking down from 2,000,000 blocks: nested squares of terrain, each coarser than the one inside it" width="100%">
+
+<p align="center">2,000,000 blocks up: <b>40 FPS</b>. The nested squares are the level of detail rings, each drawn with blocks twice the size of the one inside it.</p>
 
 ## Optimisations
 
