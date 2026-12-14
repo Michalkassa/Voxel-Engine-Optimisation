@@ -173,7 +173,7 @@ class RaycastTest {
     @Test
     void cameraShootPlacementRaycastUsesItsPositionAndDirection() {
         solidBlocks.add(new Vector3i(13, 64, 10));
-        Camera camera = new Camera(new Vector3f(10, 64, 10), new Vector3f());
+        Camera camera = new Camera(new Vector3f(10, 64, 10), new Vector3f(), 75f);
         camera.setRaycast(raycast);
         camera.update(0.016f);
 
@@ -183,7 +183,7 @@ class RaycastTest {
     @Test
     void cameraShootRaycastUsesItsPositionAndDirection() {
         solidBlocks.add(new Vector3i(13, 64, 10));
-        Camera camera = new Camera(new Vector3f(10, 64, 10), new Vector3f());
+        Camera camera = new Camera(new Vector3f(10, 64, 10), new Vector3f(), 75f);
         camera.setRaycast(raycast);
         camera.update(0.016f);
 

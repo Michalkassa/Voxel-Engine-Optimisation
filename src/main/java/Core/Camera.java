@@ -1,7 +1,5 @@
 package Core;
 
-import java.lang.Math;
-
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.joml.Vector3i;
@@ -13,7 +11,7 @@ public class Camera {
 
     private float camera_yaw = 0.0f;
     private float camera_pitch = 0.0f;
-    private float FOV = 75.0f;
+    private float fov;
     private Raycast raycast;
     private final float INTERACTION_DISTANCE = 4f;
 
@@ -25,9 +23,10 @@ public class Camera {
     private final static Vector3f world_up = new Vector3f(0,1,0);
 
 
-    public Camera(Vector3f positon, Vector3f target){
+    public Camera(Vector3f positon, Vector3f target, float fov){
         this.position = positon;
         this.target = target;
+        this.fov = fov;
         this.direction = new Vector3f();
         this.up = new Vector3f();
         this.right = new Vector3f();
@@ -80,7 +79,7 @@ public class Camera {
     }
 
     public float getFOV() {
-        return FOV;
+        return fov;
     }
 
     public void setPosition(Vector3f position) {
@@ -97,5 +96,9 @@ public class Camera {
 
     public void setRaycast(Raycast raycast) {
         this.raycast = raycast;
+    }
+
+    public void setFOV(float fov){
+        this.fov = fov;
     }
 }

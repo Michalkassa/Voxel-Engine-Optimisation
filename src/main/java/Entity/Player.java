@@ -35,7 +35,8 @@ public class Player extends LivingEntity {
 
     private float yaw = 0.0f;   // Rotation around Y axis
     private float pitch = 0.0f; // Rotation around X axis
-
+    private float default_fov = 80.0f;
+    private float zoom_fov = 20.0f;
     private Vector3f forward;
     private Vector3f right;
 
@@ -43,7 +44,7 @@ public class Player extends LivingEntity {
         super(new Transform(position, scale), MAX_HEALTH, MOVE_SPEED, JUMP_FORCE);
         this.forward = new Vector3f(0, 0, -1);
         this.right = new Vector3f(1, 0, 0);
-        this.camera = new Camera(position, new Vector3f(0, 0, 0));
+        this.camera = new Camera(position, new Vector3f(0, 0, 0), default_fov);
         updateDirectionVectors();
         updateCameraPosition();
     }
@@ -86,6 +87,12 @@ public class Player extends LivingEntity {
         }
         if (Input.isKeyDown(GLFW.GLFW_KEY_D)) {
             moveDirection.add(right);
+        }
+        if(Input.isKeyDown(GLFW.GLFW_KEY_C)){
+            camera.setFOV(zoom_fov);
+        }
+        else{
+            camera.setFOV(default_fov);
         }
         breakCooldown -= deltaTime;
         if (Input.isMouseButtonPressed(GLFW.GLFW_MOUSE_BUTTON_LEFT)) {

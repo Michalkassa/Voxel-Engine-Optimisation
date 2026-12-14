@@ -2,6 +2,7 @@ package Core;
 
 import org.joml.Math;
 import org.joml.Matrix4f;
+import org.joml.Vector3f;
 import org.lwjgl.glfw.GLFW;
 import static org.lwjgl.opengl.GL11.GL_BACK;
 import static org.lwjgl.opengl.GL11.GL_CCW;
@@ -27,8 +28,6 @@ import static org.lwjgl.opengl.GL20.glUniform3f;
 import static org.lwjgl.opengl.GL20.glUniformMatrix4fv;
 import static org.lwjgl.opengl.GL30.GL_FRAMEBUFFER;
 import static org.lwjgl.opengl.GL30.glBindFramebuffer;
-
-import org.joml.Vector3f;
 
 import World.Chunk;
 import World.World;
@@ -81,6 +80,11 @@ public class Renderer {
     private int shadow_chunk_offset;
     private int shadow_voxel_scale;
     private int shadow_light_space;
+
+    private float aspect_ratio;
+    private float farPlane;
+    private final float nearPlane = 0.1f;
+
 
     private final float[] matBuffer = new float[16];
     private final int[] viewport = new int[4];
@@ -136,9 +140,9 @@ public class Renderer {
         int[] height = new int[1];
         GLFW.glfwGetWindowSize(GLFW.glfwGetCurrentContext(), width, height);
 
-        float aspect_ratio = (float) width[0] / height[0];
+        aspect_ratio = (float) width[0] / height[0];
 
-        float farPlane = Math.max(PROJECTION_MAX_DISTANCE, (world.getRenderDistance() + 2) * Chunk.CHUNK_SIZE * 1.5f);
+        farPlane = Math.max(PROJECTION_MAX_DISTANCE, (world.getRenderDistance() + 2) * Chunk.CHUNK_SIZE * 1.5f);
         projection.perspective((float)Math.toRadians(camera.getFOV()), aspect_ratio, 0.1f, farPlane);
 
         glEnable(GL_DEPTH_TEST);
@@ -157,6 +161,7 @@ public class Renderer {
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
         camera.getViewMatrix(view);
+        projection.setPerspective((float)Math.toRadians(camera.getFOV()), aspect_ratio, nearPlane, farPlane);
         skybox.render(projection, view, SKYBOX_UNIT);
         shader.bind();
 

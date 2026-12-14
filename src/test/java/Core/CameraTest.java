@@ -17,7 +17,7 @@ class CameraTest {
     }
 
     private static Camera cameraAt(float x, float y, float z) {
-        return new Camera(new Vector3f(x, y, z), new Vector3f());
+        return new Camera(new Vector3f(x, y, z), new Vector3f(), 75f);
     }
 
     @Test
@@ -25,7 +25,7 @@ class CameraTest {
         Vector3f position = new Vector3f(1, 2, 3);
         Vector3f target = new Vector3f(4, 5, 6);
 
-        Camera camera = new Camera(position, target);
+        Camera camera = new Camera(position, target, 75f);
 
         assertSame(position, camera.position);
         assertSame(target, camera.target);
