@@ -60,8 +60,8 @@ Every number below was measured on the current code: seed 2, the area around spa
 Needs **macOS on Apple Silicon** and **JDK 17+** (tested on 25). Gradle downloads itself.
 
 ```bash
-git clone https://github.com/Michalkassa/Multithreaded-Voxel-Engine.git
-cd Multithreaded-Voxel-Engine
+git clone https://github.com/Michalkassa/Voxel-Engine-Optimisation.git
+cd Voxel-Engine-Optimisation
 ./gradlew run     # play
 ./gradlew test    # run the tests
 ```
