@@ -185,4 +185,56 @@ class LodTransitionTest {
 
         assertEquals(new HashSet<>(target), result);
     }
+
+    @Test
+    void splitAboveTheBaseMaximumKeepsParentUntilEveryChildIsReady() {
+        LodNode parent = new LodNode(LodSelection.MAX_LEVEL + 2, 1, -1);
+        List<LodNode> children = children(parent);
+        LodNode ready = children.get(0);
+
+        Set<LodNode> drawn = draw(children, List.of(parent), node -> node.equals(ready));
+
+        assertEquals(Set.of(parent), drawn);
+    }
+
+    @Test
+    void mergeAboveTheBaseMaximumKeepsChildrenUntilParentIsReady() {
+        LodNode parent = new LodNode(LodSelection.MAX_LEVEL + 3, -2, 0);
+        List<LodNode> children = children(parent);
+
+        Set<LodNode> waiting = draw(List.of(parent), children, NONE_READY);
+        Set<LodNode> swapped = draw(List.of(parent), children, ALL_READY);
+
+        assertEquals(new HashSet<>(children), waiting);
+        assertEquals(Set.of(parent), swapped);
+    }
+
+    @Test
+    void movingWithExtraLevelsNeverDrawsAChunkTwiceOrUncoversOneThatStaysInRange() {
+        int detail = 2, render = 40;
+        assertTrue(LodSelection.maxLevel(detail, render, 1) > LodSelection.MAX_LEVEL);
+        Random random = new Random(7);
+        int px = 0, pz = 0;
+        List<LodNode> drawn = LodSelection.select(px, pz, detail, render);
+
+        for (int step = 0; step < 200; step++) {
+            px += random.nextInt(9) - 4;
+            pz += random.nextInt(9) - 4;
+            List<LodNode> target = LodSelection.select(px, pz, detail, render);
+            Map<LodNode, Boolean> ready = new HashMap<>();
+            Predicate<LodNode> isReady = node -> ready.computeIfAbsent(node, n -> random.nextInt(3) > 0);
+
+            Set<Long> before = coverage(drawn);
+            Set<Long> inRange = coverage(target);
+            List<LodNode> next = LodTransition.nodesToDraw(target, drawn, isReady);
+            Set<Long> after = coverage(next);
+
+            for (long chunk : before) {
+                if (inRange.contains(chunk)) {
+                    assertTrue(after.contains(chunk), "step " + step + " left a hole at a chunk that was drawn");
+                }
+            }
+            drawn = next;
+        }
+    }
 }

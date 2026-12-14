@@ -5,8 +5,10 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -187,5 +189,107 @@ class LodSelectionTest {
         Map<Long, LodNode> covered = coverage(LodSelection.select(0, 0, DETAIL, 128, 4));
         assertEquals(1, covered.get(key(40, 0)).level());
         assertEquals(2, covered.get(key(100, 0)).level());
+    }
+
+    // --- Extra levels for very large render distances ---
+
+    @ParameterizedTest
+    @CsvSource({"10,1,4", "64,1,4", "127,1,4", "255,2,4"})
+    void maxLevelStaysAtTheBaseLevelForOrdinaryRenderDistances(int renderDistance, int spread, int expected) {
+        assertEquals(expected, LodSelection.maxLevel(DETAIL, renderDistance, spread));
+        assertEquals(LodSelection.MAX_LEVEL, expected);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"128,1,5", "255,1,5", "256,1,6", "1023,1,7", "1024,1,8", "256,2,5", "512,2,6"})
+    void maxLevelGainsALevelEachTimeRenderDistanceReachesTheNextSplitDistance(int renderDistance, int spread, int expected) {
+        assertEquals(expected, LodSelection.maxLevel(DETAIL, renderDistance, spread));
+    }
+
+    @Test
+    void maxLevelForTheGameSettings() {
+        // Detail 20, render 3000: levels start at 20, 40, 80, ... 2560 chunks, so level 8 is the last one used
+        assertEquals(8, LodSelection.maxLevel(20, 3000, 1));
+        assertEquals(7, LodSelection.maxLevel(20, 3000, 2));
+    }
+
+    @Test
+    void maxLevelStaysInsideIntRangeForAbsurdRenderDistances() {
+        int level = assertTimeoutPreemptively(java.time.Duration.ofSeconds(1),
+                () -> LodSelection.maxLevel(1, Integer.MAX_VALUE, 1));
+
+        assertTrue(level >= LodSelection.MAX_LEVEL && level <= 30, "level " + level);
+    }
+
+    @Test
+    void hugeRenderDistanceUsesLevelsAboveTheBaseMaximum() {
+        // Detail 8, render 400: level 6 starts at 256 chunks, level 7 would start at 512
+        List<LodNode> nodes = LodSelection.select(0, 0, DETAIL, 400);
+
+        assertEquals(6, nodeAt(nodes, 390, 0).level());
+        assertEquals(6, nodeAt(nodes, -300, 380).level());
+        assertEquals(5, nodeAt(nodes, 200, 0).level());
+        assertTrue(nodes.stream().allMatch(node -> node.level() <= 6), "a node is coarser than level 6");
+    }
+
+    @ParameterizedTest
+    @CsvSource({"0,0", "37,-91", "-600,250"})
+    void hugeRenderDistanceStillCoversTheAreaExactlyOnce(int px, int pz) {
+        int renderDistance = 400;
+        List<LodNode> nodes = LodSelection.select(px, pz, DETAIL, renderDistance);
+        Set<LodNode> set = new HashSet<>(nodes);
+        int maxLevel = LodSelection.maxLevel(DETAIL, renderDistance, 1);
+
+        for (LodNode node : nodes) {
+            for (int up = 1; node.level() + up <= maxLevel; up++) {
+                LodNode ancestor = new LodNode(node.level() + up, node.x() >> up, node.z() >> up);
+                assertFalse(set.contains(ancestor), node + " overlaps " + ancestor);
+            }
+        }
+        for (int x = px - renderDistance; x <= px + renderDistance; x++) {
+            for (int z = pz - renderDistance; z <= pz + renderDistance; z++) {
+                assertTrue(coveredBy(set, x, z, maxLevel), "chunk " + x + "," + z + " not covered");
+            }
+        }
+    }
+
+    @Test
+    void hugeRenderDistanceKeepsTheNodeCountManageable() {
+        // At the base maximum, 3000 chunks would need about 140000 level 4 nodes
+        int renderDistance = 3000;
+        List<LodNode> nodes = LodSelection.select(0, 0, 20, renderDistance);
+
+        assertTrue(nodes.size() < 15_000, nodes.size() + " nodes");
+    }
+
+    @Test
+    void neighbouringNodesDifferByAtMostOneLevelWithExtraLevels() {
+        int renderDistance = 300;
+        List<LodNode> nodes = LodSelection.select(0, 0, DETAIL, renderDistance);
+        Map<Long, LodNode> covered = coverage(nodes);
+
+        assertTrue(nodes.stream().anyMatch(node -> node.level() > LodSelection.MAX_LEVEL));
+        for (Map.Entry<Long, LodNode> entry : covered.entrySet()) {
+            int x = (int) (entry.getKey() >> 32);
+            int z = (int) (long) entry.getKey();
+            LodNode east = covered.get(key(x + 1, z));
+            LodNode south = covered.get(key(x, z + 1));
+            if (east != null) assertTrue(Math.abs(east.level() - entry.getValue().level()) <= 1);
+            if (south != null) assertTrue(Math.abs(south.level() - entry.getValue().level()) <= 1);
+        }
+    }
+
+    private static LodNode nodeAt(List<LodNode> nodes, int chunkX, int chunkZ) {
+        return nodes.stream()
+                .filter(node -> node.containsChunk(chunkX, chunkZ))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("chunk " + chunkX + "," + chunkZ + " not covered"));
+    }
+
+    private static boolean coveredBy(Set<LodNode> nodes, int chunkX, int chunkZ, int maxLevel) {
+        for (int level = 0; level <= maxLevel; level++) {
+            if (nodes.contains(new LodNode(level, chunkX >> level, chunkZ >> level))) return true;
+        }
+        return false;
     }
 }

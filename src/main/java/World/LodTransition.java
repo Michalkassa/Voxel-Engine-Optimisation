@@ -20,8 +20,10 @@ public final class LodTransition {
     public static List<LodNode> nodesToDraw(List<LodNode> target, List<LodNode> drawn, Predicate<LodNode> isReady) {
         Set<LodNode> all = new HashSet<>(target);
         all.addAll(drawn);
-        Map<LodNode, List<LodNode>> newByGroup = byGroup(target, all);
-        Map<LodNode, List<LodNode>> oldByGroup = byGroup(drawn, all);
+        // Large render distances add levels above LodSelection.MAX_LEVEL, so look as high as any node goes
+        int maxLevel = all.stream().mapToInt(LodNode::level).max().orElse(0);
+        Map<LodNode, List<LodNode>> newByGroup = byGroup(target, all, maxLevel);
+        Map<LodNode, List<LodNode>> oldByGroup = byGroup(drawn, all, maxLevel);
 
         List<LodNode> result = new ArrayList<>();
         for (Map.Entry<LodNode, List<LodNode>> group : newByGroup.entrySet()) {
@@ -40,18 +42,18 @@ public final class LodTransition {
         return result;
     }
 
-    private static Map<LodNode, List<LodNode>> byGroup(List<LodNode> nodes, Set<LodNode> all) {
+    private static Map<LodNode, List<LodNode>> byGroup(List<LodNode> nodes, Set<LodNode> all, int maxLevel) {
         Map<LodNode, List<LodNode>> groups = new LinkedHashMap<>();
         for (LodNode node : nodes) {
-            groups.computeIfAbsent(groupOf(node, all), group -> new ArrayList<>()).add(node);
+            groups.computeIfAbsent(groupOf(node, all, maxLevel), group -> new ArrayList<>()).add(node);
         }
         return groups;
     }
 
     // The coarsest node among all that covers this one, the node itself if nothing coarser does
-    private static LodNode groupOf(LodNode node, Set<LodNode> all) {
+    private static LodNode groupOf(LodNode node, Set<LodNode> all, int maxLevel) {
         LodNode group = node;
-        for (int up = 1; node.level() + up <= LodSelection.MAX_LEVEL; up++) {
+        for (int up = 1; node.level() + up <= maxLevel; up++) {
             LodNode ancestor = new LodNode(node.level() + up, node.x() >> up, node.z() >> up);
             if (all.contains(ancestor)) group = ancestor;
         }
